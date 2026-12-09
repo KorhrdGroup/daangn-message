@@ -199,10 +199,18 @@ export default function EstimateForm({ code }: { code?: string } = {}) {
       const [label, title, copy] = OUTCOME[data.smsStatus];
       await minimumDelay;
       showOutcome({ label, title, copy, preview: false });
-      // 당근 전환 이벤트 — 상담 신청 접수 = 잠재고객 수집(Lead). 추적 코드가 없거나 막혀도 신청에는 영향 없게
-      (window as { karrotPixel?: { track: (event: string) => void } }).karrotPixel?.track('Lead');
       finishAnalysis(data.smsStatus === 'failed' ? '접수 완료' : '완료!', `${title} ${copy}`, data.smsStatus === 'failed');
       requestKey.current = null;
+      // 당근 전환 이벤트 — 상담 신청 접수 = 잠재고객 수집(Lead). 매핑 도구 규칙은 메인 주소(/)에만 걸려 /123 같은 코드 주소 신청이
+      // 안 잡혀(10/14~12/09 DB 1,511건 중 당근 39건 = 메인 주소 39건), 모든 주소에서 코드로 보낸다. 매핑 규칙은 꺼야 중복이 안 된다.
+      // 문의DB 에 새로 들어간 신청(201)만 세고(10분 안 재신청 200 제외), 픽셀 오류가 완료 화면을 오류로 바꾸지 않게 따로 감싼다.
+      if (response.status === 201) {
+        try {
+          (window as { karrotPixel?: { track: (event: string) => void } }).karrotPixel?.track('Lead');
+        } catch {
+          /* 픽셀 오류는 무시 */
+        }
+      }
     } catch (error) {
       await minimumDelay;
       const errorCopy =
