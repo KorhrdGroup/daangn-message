@@ -199,6 +199,8 @@ export default function EstimateForm({ code }: { code?: string } = {}) {
       const [label, title, copy] = OUTCOME[data.smsStatus];
       await minimumDelay;
       showOutcome({ label, title, copy, preview: false });
+      // 당근 전환 이벤트 — 상담 신청 접수 = 잠재고객 수집(Lead). 추적 코드가 없거나 막혀도 신청에는 영향 없게
+      (window as { karrotPixel?: { track: (event: string) => void } }).karrotPixel?.track('Lead');
       finishAnalysis(data.smsStatus === 'failed' ? '접수 완료' : '완료!', `${title} ${copy}`, data.smsStatus === 'failed');
       requestKey.current = null;
     } catch (error) {

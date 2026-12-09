@@ -36,8 +36,9 @@ export const viewport: Viewport = {
   themeColor: '#ffffff',
 };
 
-// 당근 비즈니스 전환 추적 코드 '문자랜딩' (2026-10-14) — 당근 안내대로 </head> 바로 위에 둔다
-const KARROT_PIXEL_ID = '1791947966869242001';
+// 당근 비즈니스 전환 추적 코드 — 당근 안내대로 </head> 바로 위에 둔다.
+// 2026-12-09 새 코드로 교체(옛 '문자랜딩' 1791947966869242001) — 당근 가이드: 한 사이트에 코드는 하나만
+const KARROT_PIXEL_ID = '1796809264737136001';
 const KARROT_PIXEL = `
   (function (w, d) {
     if (w.karrotPixel) return;
