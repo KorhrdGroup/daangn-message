@@ -43,10 +43,10 @@ export async function requestInstantCall(token: string): Promise<{ ok: boolean; 
 /** 「즉시 통화 상담(주말)」은 나중에 연다(2026-12-11 영업팀 — 지금은 평일 상담 예약 · 즉시 채팅 상담 두 갈래만) */
 const CALL_OPEN = false;
 
-/** icon — 제목 앞 그림 글자(2026-12-11 영업팀, 「AI 같은」 아이콘은 쓰지 않는다) */
-const METHOD_TEXT: Record<ConsultMethod, { icon: string; title: string; desc: string }> = {
-  reserve: { icon: "📅", title: "평일 상담 예약", desc: "고른 날짜 · 시간에 전화드려요" },
-  ai: { icon: "💬", title: "즉시 채팅 상담", desc: "AI 상담사 평생이가 바로 답해 드려요" },
+/** icon — 제목 앞 그림(2026-12-11 영업팀). img 가 있으면 그림 파일(public/consult), 없으면 그림 글자 */
+const METHOD_TEXT: Record<ConsultMethod, { icon: string; img?: string; title: string; desc: string }> = {
+  reserve: { icon: "📅", img: "/consult/reserve.png", title: "평일 상담 예약", desc: "고른 날짜 · 시간에 전화드려요" },
+  ai: { icon: "💬", img: "/consult/chat.png", title: "즉시 채팅 상담", desc: "AI 상담사 평생이가 바로 답해 드려요" },
   call: { icon: "📞", title: "즉시 통화 상담", desc: "주말 담당자가 바로 전화드려요" },
 };
 
@@ -188,7 +188,13 @@ export default function ConsultSlotPicker({
               onClick={() => onMethodChange?.(method === m ? null : m)}
             >
               <span className={classes.methodTitle}>
-                <span aria-hidden="true">{METHOD_TEXT[m].icon}</span> {METHOD_TEXT[m].title}
+                {METHOD_TEXT[m].img ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- 24px 장식 그림, next/image 까지 쓸 일이 아니다
+                  <img src={METHOD_TEXT[m].img} alt="" aria-hidden="true" width={24} height={24} style={{ display: "inline-block", verticalAlign: "-6px", marginRight: 4 }} />
+                ) : (
+                  <span aria-hidden="true">{METHOD_TEXT[m].icon} </span>
+                )}
+                {METHOD_TEXT[m].title}
               </span>
               <span className={classes.methodDesc}>{METHOD_TEXT[m].desc}</span>
             </button>
