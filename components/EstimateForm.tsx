@@ -75,6 +75,7 @@ export default function EstimateForm({ code }: { code?: string } = {}) {
   const [aiSignal, setAiSignal] = useState(0);
   // 2단계에서 미리 고르는 상담 방법 · 시간(2026-12-11, 사용자 요청) — 고르지 않으면 예전처럼 완료 화면에서 고른다
   const [slot, setSlot] = useState<SlotChoice | null>(null);
+  // true = 주말 상담 켜짐(오피스 「주말 상담 설정」 시간표) — 꺼진 평일 · 오피스를 못 부를 때는 예전 신청서 그대로(2026-12-11 영업팀)
   const [slotReady, setSlotReady] = useState(false);
   const [method, setMethod] = useState<ConsultMethod | null>(null);
   const [submittedMethod, setSubmittedMethod] = useState<ConsultMethod | null>(null);
@@ -212,7 +213,8 @@ export default function EstimateForm({ code }: { code?: string } = {}) {
         throw new Error(response.status === 429 ? 'rate_limit' : 'request_failed');
       }
       const [label, title, copy] = OUTCOME[data.smsStatus];
-      const token = typeof data.reserveToken === 'string' ? data.reserveToken : '';
+      // 평일(주말 상담 꺼짐)에는 예약 표식을 쓰지 않는다 — 완료 화면도 예전 그대로(시간 고르기 · AI 채팅 없음)
+      const token = slotReady && typeof data.reserveToken === 'string' ? data.reserveToken : '';
       // 2단계에서 고른 상담 방법 — 예약 · 전화는 신청 표식으로 바로 넣는다. AI 는 완료 화면에서 채팅을 연다
       // 「평일 상담 예약」만 누르고 시간을 안 골랐으면 고르지 않은 것으로 — 완료 화면에서 다시 고른다
       const chosen: ConsultMethod | null = !token ? null : method === 'ai' || method === 'call' ? method : slot ? 'reserve' : null;
@@ -479,7 +481,7 @@ export default function EstimateForm({ code }: { code?: string } = {}) {
                 이전
               </button>
               <button type="submit" className="button" id="submit-button" ref={submitRef} disabled={submitting}>
-                {submitting ? '안내 신청 중…' : method === 'ai' ? '신청하고 AI 상담 시작' : '나만의 비용 기간 확인하기'}
+                {submitting ? '안내 신청 중…' : slotReady && method === 'ai' ? '신청하고 AI 상담 시작' : '나만의 비용 기간 확인하기'}
               </button>
             </div>
             <p className="form-hint" id="submit-hint">
@@ -605,7 +607,7 @@ export default function EstimateForm({ code }: { code?: string } = {}) {
           <dd id="privacy-operator">{LIVE ? LEAD_FORM_CONFIG.operatorName : '실제 수집 주체 확인 후 기재'}</dd>
           <dt>수집 항목</dt>
           <dd>
-            성함, 휴대폰 번호, 최종학력, 관련 과목 수강 경험, (선택) 상담 예약 일시, (선택) AI 상담 및 대화 기록
+            성함, 휴대폰 번호, 최종학력, 관련 과목 수강 경험{slotReady ? ', (선택) 상담 예약 일시, (선택) AI 상담 및 대화 기록' : ''}
           </dd>
           <dt>이용 목적</dt>
           <dd>

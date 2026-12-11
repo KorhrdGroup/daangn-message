@@ -43,10 +43,11 @@ export async function requestInstantCall(token: string): Promise<{ ok: boolean; 
 /** 「즉시 통화 상담(주말)」은 나중에 연다(2026-12-11 영업팀 — 지금은 평일 상담 예약 · 즉시 채팅 상담 두 갈래만) */
 const CALL_OPEN = false;
 
-const METHOD_TEXT: Record<ConsultMethod, { title: string; desc: string }> = {
-  reserve: { title: "평일 상담 예약", desc: "고른 날짜 · 시간에 전화드려요" },
-  ai: { title: "즉시 채팅 상담", desc: "AI 상담사 평생이가 바로 답해 드려요" },
-  call: { title: "즉시 통화 상담", desc: "주말 담당자가 바로 전화드려요" },
+/** icon — 제목 앞 그림 글자(2026-12-11 영업팀, 「AI 같은」 아이콘은 쓰지 않는다) */
+const METHOD_TEXT: Record<ConsultMethod, { icon: string; title: string; desc: string }> = {
+  reserve: { icon: "📅", title: "평일 상담 예약", desc: "고른 날짜 · 시간에 전화드려요" },
+  ai: { icon: "💬", title: "즉시 채팅 상담", desc: "AI 상담사 평생이가 바로 답해 드려요" },
+  call: { icon: "📞", title: "즉시 통화 상담", desc: "주말 담당자가 바로 전화드려요" },
 };
 
 type Availability = {
@@ -186,7 +187,9 @@ export default function ConsultSlotPicker({
               className={cx(classes.methodChip, method === m && classes.methodChipSel)}
               onClick={() => onMethodChange?.(method === m ? null : m)}
             >
-              <span className={classes.methodTitle}>{METHOD_TEXT[m].title}</span>
+              <span className={classes.methodTitle}>
+                <span aria-hidden="true">{METHOD_TEXT[m].icon}</span> {METHOD_TEXT[m].title}
+              </span>
               <span className={classes.methodDesc}>{METHOD_TEXT[m].desc}</span>
             </button>
           ))}
