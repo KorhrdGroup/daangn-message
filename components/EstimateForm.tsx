@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import ConsultReservePanel from './ConsultReservePanel';
 import ConsultChatLauncher from './ConsultChatLauncher';
+import ConsultSlotPicker, { requestInstantCall, type ConsultMethod, type SlotChoice } from './ConsultSlotPicker';
 import { LEAD_FORM_CONFIG, LIVE } from '@/lib/config';
 import { EDUCATION_OPTIONS, EXPERIENCE_OPTIONS, type Education, type Experience } from '@/lib/options';
 import type { SmsStatus } from '@/lib/lead';
@@ -72,6 +73,14 @@ export default function EstimateForm({ code }: { code?: string } = {}) {
   const [reserveToken, setReserveToken] = useState('');
   // 신청 뒤 상담 방법 「즉시 채팅 상담」 — 누를 때마다 채팅 창을 연다 (2026-12-11)
   const [aiSignal, setAiSignal] = useState(0);
+  // 2단계에서 미리 고르는 상담 방법 · 시간(2026-12-11, 사용자 요청) — 고르지 않으면 예전처럼 완료 화면에서 고른다
+  const [slot, setSlot] = useState<SlotChoice | null>(null);
+  const [slotReady, setSlotReady] = useState(false);
+  const [method, setMethod] = useState<ConsultMethod | null>(null);
+  const [submittedMethod, setSubmittedMethod] = useState<ConsultMethod | null>(null);
+  const [doneNote, setDoneNote] = useState('');
+  // 신청과 함께 고른 예약이 실패했을 때(방금 마감 등) — 완료 화면에서 시간만 다시 고른다
+  const [retryError, setRetryError] = useState('');
   const [analysis, setAnalysis] = useState<Analysis>(ANALYSIS_LOADING);
   /** 단계·결과가 바뀐 뒤 옮길 초점 — 그린 다음에 옮긴다 */
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
@@ -203,8 +212,30 @@ export default function EstimateForm({ code }: { code?: string } = {}) {
         throw new Error(response.status === 429 ? 'rate_limit' : 'request_failed');
       }
       const [label, title, copy] = OUTCOME[data.smsStatus];
+      const token = typeof data.reserveToken === 'string' ? data.reserveToken : '';
+      // 2단계에서 고른 상담 방법 — 예약 · 전화는 신청 표식으로 바로 넣는다. AI 는 완료 화면에서 채팅을 연다
+      // 「평일 상담 예약」만 누르고 시간을 안 골랐으면 고르지 않은 것으로 — 완료 화면에서 다시 고른다
+      const chosen: ConsultMethod | null = !token ? null : method === 'ai' || method === 'call' ? method : slot ? 'reserve' : null;
+      setSubmittedMethod(chosen);
+      setDoneNote('');
+      setRetryError('');
+      if (chosen === 'reserve' && slot?.any) setDoneNote('편하신 시간에 담당자가 연락드릴게요.');
+      else if (chosen === 'reserve' && slot) {
+        const r = await fetch('/api/reserve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, reservation: { day: slot.day, hour: slot.hour } }),
+        })
+          .then((x) => x.json() as Promise<{ ok?: boolean; message?: string }>)
+          .catch(() => ({ ok: false, message: '예약 연결이 원활하지 않아요. 시간을 다시 골라 주세요.' }));
+        if (r.ok) setDoneNote(`${slot.label}에 연락드릴게요.`);
+        else setRetryError(r.message ?? '예약하지 못했어요. 다른 시간을 골라 주세요.');
+      } else if (chosen === 'call') {
+        const r = await requestInstantCall(token);
+        setDoneNote(r.ok ? '주말 상담 담당자가 곧 전화드릴게요.' : r.message ?? '담당자가 확인 후 연락드릴게요.');
+      }
       await minimumDelay;
-      setReserveToken(typeof data.reserveToken === 'string' ? data.reserveToken : '');
+      setReserveToken(token);
       showOutcome({ label, title, copy, preview: false });
       finishAnalysis(data.smsStatus === 'failed' ? '접수 완료' : '완료!', `${title} ${copy}`, data.smsStatus === 'failed');
       requestKey.current = null;
@@ -263,6 +294,11 @@ export default function EstimateForm({ code }: { code?: string } = {}) {
     setConsent(false);
     setOutcome(null);
     setReserveToken('');
+    setSlot(null);
+    setMethod(null);
+    setSubmittedMethod(null);
+    setDoneNote('');
+    setRetryError('');
     setStepOneError('');
     setStepTwoError('');
     setNameInvalid(false);
@@ -385,6 +421,45 @@ export default function EstimateForm({ code }: { code?: string } = {}) {
                 <input id="company-site" name="company_site" type="text" tabIndex={-1} autoComplete="off" ref={honeypotRef} />
               </label>
             </div>
+            {LIVE && (
+              <div className={['reserve-box', 'form-consult', slotReady ? '' : 'is-hidden'].filter(Boolean).join(' ')}>
+                <p className="reserve-title">
+                  상담 방법을 골라 주세요 <span>선택</span>
+                </p>
+                <ConsultSlotPicker
+                  value={slot}
+                  onChange={(v) => {
+                    setSlot(v);
+                    if (v) setMethod('reserve');
+                  }}
+                  onReady={setSlotReady}
+                  methods
+                  method={method}
+                  onMethodChange={(m) => {
+                    setMethod(m);
+                    if (m !== 'reserve') setSlot(null);
+                  }}
+                  classes={{
+                    methodRow: 'method-row',
+                    methodChip: 'method-chip',
+                    methodChipSel: 'is-selected',
+                    methodTitle: 'method-title',
+                    methodDesc: 'method-desc',
+                    note: 'slot-note',
+                    wrap: 'slot-wrap',
+                    dayRow: 'slot-days',
+                    dayChip: 'slot-day',
+                    dayChipSel: 'is-selected',
+                    hourGrid: 'slot-hours',
+                    hourChip: 'slot-hour',
+                    hourChipSel: 'is-selected',
+                    left: 'slot-left',
+                    anyChip: 'slot-any',
+                    hourChipOff: 'is-off',
+                  }}
+                />
+              </div>
+            )}
             <div className="consents">
               <label className="consent">
                 <input type="checkbox" id="privacy-consent" name="privacyConsent" checked={consent} disabled={submitting} onChange={(e) => setConsent(e.target.checked)} />
@@ -404,7 +479,7 @@ export default function EstimateForm({ code }: { code?: string } = {}) {
                 이전
               </button>
               <button type="submit" className="button" id="submit-button" ref={submitRef} disabled={submitting}>
-                {submitting ? '안내 신청 중…' : '나만의 비용 기간 확인하기'}
+                {submitting ? '안내 신청 중…' : method === 'ai' ? '신청하고 AI 상담 시작' : '나만의 비용 기간 확인하기'}
               </button>
             </div>
             <p className="form-hint" id="submit-hint">
@@ -423,7 +498,41 @@ export default function EstimateForm({ code }: { code?: string } = {}) {
             {outcome?.title}
           </h3>
           <p id="outcome-copy">{outcome?.copy}</p>
-          {outcome && !outcome.preview && reserveToken && (
+          {doneNote && (
+            <div className="reserve-box">
+              <p className="reserve-done" role="status">
+                {doneNote}
+              </p>
+            </div>
+          )}
+          {outcome && !outcome.preview && reserveToken && retryError && (
+            <ConsultReservePanel
+              key={`retry-${reserveToken}`}
+              token={reserveToken}
+              title="다른 상담 시간을 골라 주세요"
+              initialError={retryError}
+              classes={{
+                note: 'slot-note',
+                box: 'reserve-box',
+                hidden: 'is-hidden',
+                title: 'reserve-title',
+                button: 'button full',
+                error: 'reserve-error',
+                done: 'reserve-done',
+                wrap: 'slot-wrap',
+                dayRow: 'slot-days',
+                dayChip: 'slot-day',
+                dayChipSel: 'is-selected',
+                hourGrid: 'slot-hours',
+                hourChip: 'slot-hour',
+                hourChipSel: 'is-selected',
+                left: 'slot-left',
+                anyChip: 'slot-any',
+                hourChipOff: 'is-off',
+              }}
+            />
+          )}
+          {outcome && !outcome.preview && reserveToken && !submittedMethod && (
             <ConsultReservePanel
               key={reserveToken}
               token={reserveToken}
@@ -460,7 +569,9 @@ export default function EstimateForm({ code }: { code?: string } = {}) {
             <ConsultChatLauncher
               key={`chat-${reserveToken}`}
               token={reserveToken}
-              hideCard
+              // 2단계에서 AI 를 골랐으면 신청하자마자 열고, 다시 열 수 있게 안내 칸도 둔다
+              autoOpen={submittedMethod === 'ai'}
+              hideCard={submittedMethod !== 'ai'}
               openSignal={aiSignal}
               classes={{
                 box: 'chat-box',

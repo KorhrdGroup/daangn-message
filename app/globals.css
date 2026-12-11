@@ -484,6 +484,8 @@ img { display: block; max-width: 100%; }
 .reserve-done { margin: 0 !important; color: var(--ink) !important; font-size: 1.0625rem !important; text-align: center; }
 .reserve-done b { color: var(--orange); }
 .reserve-box.is-hidden { display: none; }
+/* 2단계 신청서 안 상담 방법 · 시간 (2026-12-11) */
+.form-consult { margin: 28px 0 0; }
 
 /* 주말 상담 2단계 — AI 채팅 (2026-12-10). 채팅 화면은 오피스가 그리고 여기서는 전체 화면 틀만 */
 .chat-box { margin: 0 0 24px; padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); text-align: left; }
