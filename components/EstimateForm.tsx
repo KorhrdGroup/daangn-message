@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import ConsultReservePanel from './ConsultReservePanel';
+import ConsultChatLauncher from './ConsultChatLauncher';
 import { LEAD_FORM_CONFIG, LIVE } from '@/lib/config';
 import { EDUCATION_OPTIONS, EXPERIENCE_OPTIONS, type Education, type Experience } from '@/lib/options';
 import type { SmsStatus } from '@/lib/lead';
@@ -66,6 +68,10 @@ export default function EstimateForm({ code }: { code?: string } = {}) {
   const [stepTwoError, setStepTwoError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // 상담 예약(2026-12-10 주말 상담) — 신청 응답의 예약 표식. 있으면 완료 화면에서 시간 칸을 고른다(선택)
+  const [reserveToken, setReserveToken] = useState('');
+  // 신청 뒤 상담 방법 「즉시 채팅 상담」 — 누를 때마다 채팅 창을 연다 (2026-12-11)
+  const [aiSignal, setAiSignal] = useState(0);
   const [analysis, setAnalysis] = useState<Analysis>(ANALYSIS_LOADING);
   /** 단계·결과가 바뀐 뒤 옮길 초점 — 그린 다음에 옮긴다 */
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
@@ -192,12 +198,13 @@ export default function EstimateForm({ code }: { code?: string } = {}) {
         body: JSON.stringify(payload),
         signal: controller.signal,
       });
-      const data = (await response.json().catch(() => null)) as { accepted?: boolean; smsStatus?: SmsStatus } | null;
+      const data = (await response.json().catch(() => null)) as { accepted?: boolean; smsStatus?: SmsStatus; reserveToken?: unknown } | null;
       if (!response.ok || !data || data.accepted !== true || !data.smsStatus || !SMS_STATUSES.includes(data.smsStatus)) {
         throw new Error(response.status === 429 ? 'rate_limit' : 'request_failed');
       }
       const [label, title, copy] = OUTCOME[data.smsStatus];
       await minimumDelay;
+      setReserveToken(typeof data.reserveToken === 'string' ? data.reserveToken : '');
       showOutcome({ label, title, copy, preview: false });
       finishAnalysis(data.smsStatus === 'failed' ? '접수 완료' : '완료!', `${title} ${copy}`, data.smsStatus === 'failed');
       requestKey.current = null;
@@ -255,6 +262,7 @@ export default function EstimateForm({ code }: { code?: string } = {}) {
     setPhone('');
     setConsent(false);
     setOutcome(null);
+    setReserveToken('');
     setStepOneError('');
     setStepTwoError('');
     setNameInvalid(false);
@@ -415,6 +423,61 @@ export default function EstimateForm({ code }: { code?: string } = {}) {
             {outcome?.title}
           </h3>
           <p id="outcome-copy">{outcome?.copy}</p>
+          {outcome && !outcome.preview && reserveToken && (
+            <ConsultReservePanel
+              key={reserveToken}
+              token={reserveToken}
+              title="상담 방법을 골라 주세요"
+              methods
+              onChooseAi={() => setAiSignal((n) => n + 1)}
+              classes={{
+                methodRow: 'method-row',
+                methodChip: 'method-chip',
+                methodChipSel: 'is-selected',
+                methodTitle: 'method-title',
+                methodDesc: 'method-desc',
+                note: 'slot-note',
+                box: 'reserve-box',
+                hidden: 'is-hidden',
+                title: 'reserve-title',
+                button: 'button full',
+                error: 'reserve-error',
+                done: 'reserve-done',
+                wrap: 'slot-wrap',
+                dayRow: 'slot-days',
+                dayChip: 'slot-day',
+                dayChipSel: 'is-selected',
+                hourGrid: 'slot-hours',
+                hourChip: 'slot-hour',
+                hourChipSel: 'is-selected',
+                left: 'slot-left',
+                anyChip: 'slot-any',
+                hourChipOff: 'is-off',
+              }}
+            />
+          )}
+          {outcome && !outcome.preview && reserveToken && (
+            <ConsultChatLauncher
+              key={`chat-${reserveToken}`}
+              token={reserveToken}
+              hideCard
+              openSignal={aiSignal}
+              classes={{
+                box: 'chat-box',
+                hidden: 'is-hidden',
+                title: 'reserve-title',
+                desc: 'chat-desc',
+                button: 'button full',
+                error: 'reserve-error',
+                overlay: 'chat-overlay',
+                sheet: 'chat-sheet',
+                sheetHead: 'chat-head',
+                sheetTitle: 'chat-title',
+                close: 'chat-close',
+                frame: 'chat-frame',
+              }}
+            />
+          )}
           <button type="button" className="button secondary full" id="restart" onClick={restart}>
             다시 확인하기
           </button>
@@ -431,7 +494,7 @@ export default function EstimateForm({ code }: { code?: string } = {}) {
           <dd id="privacy-operator">{LIVE ? LEAD_FORM_CONFIG.operatorName : '실제 수집 주체 확인 후 기재'}</dd>
           <dt>수집 항목</dt>
           <dd>
-            성함, 휴대폰 번호, 최종학력, 관련 과목 수강 경험
+            성함, 휴대폰 번호, 최종학력, 관련 과목 수강 경험, (선택) 상담 예약 일시, (선택) AI 상담 및 대화 기록
           </dd>
           <dt>이용 목적</dt>
           <dd>

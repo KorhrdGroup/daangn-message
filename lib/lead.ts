@@ -104,7 +104,7 @@ export function toConsultation(
 }
 
 /** 문의DB 에 넣는다 — 10분 안 같은 번호면 넣지 않고 성공으로 본다 */
-export async function saveLead(row: ConsultationRow): Promise<{ ok: true; duplicate: boolean } | { ok: false; error: string }> {
+export async function saveLead(row: ConsultationRow): Promise<{ ok: true; duplicate: boolean; id: number | null } | { ok: false; error: string }> {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return { ok: false, error: 'SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY 가 없습니다.' };
@@ -132,15 +132,17 @@ export async function saveLead(row: ConsultationRow): Promise<{ ok: true; duplic
         cache: 'no-store',
       }).catch(() => undefined);
     }
-    return { ok: true, duplicate: true };
+    return { ok: true, duplicate: true, id: dupRows[0].id };
   }
 
-  const saved = await fetch(rest, {
+  // 새 줄 id 를 받는다 — 완료 화면 상담 예약 표식에 쓴다 (2026-12-10 주말 상담)
+  const saved = await fetch(`${rest}?select=id`, {
     method: 'POST',
-    headers: { ...headers, Prefer: 'return=minimal' },
+    headers: { ...headers, Prefer: 'return=representation' },
     body: JSON.stringify(row),
     cache: 'no-store',
   });
   if (!saved.ok) return { ok: false, error: `저장 실패 ${saved.status}: ${await saved.text()}` };
-  return { ok: true, duplicate: false };
+  const savedRows = (await saved.json().catch(() => [])) as { id?: number }[];
+  return { ok: true, duplicate: false, id: savedRows[0]?.id ?? null };
 }

@@ -1,6 +1,7 @@
 import { NextResponse, after } from 'next/server';
 import { pickTemplate, sendAlimtalk } from '@/lib/alimtalk';
 import { SMS_STATUS, saveLead, toConsultation } from '@/lib/lead';
+import { signReserveToken } from '@/lib/office-consult';
 
 // 당근 채팅 랜딩 접수 — POST /api/lead → 오피스 문의DB(당근_채팅문자). 규칙은 lib/lead.ts
 export async function POST(request: Request) {
@@ -25,7 +26,10 @@ export async function POST(request: Request) {
         else console.error('[alimtalk] 실패', tpl.code, sent.error);
       });
     }
-    return NextResponse.json({ accepted: true, smsStatus: SMS_STATUS }, { status: result.duplicate ? 200 : 201 });
+    // 완료 화면 상담 예약용 표식(문의 id + 번호, 서명 · 50분) — 2026-12-10 주말 상담. 키가 없으면 null → 예약 칸이 안 뜬다
+    //   10분 안 중복 신청(같은 번호)에는 주지 않는다 — 번호만 알면 남의 문의 표식을 받아 갈 수 있다(리뷰). 본인은 첫 신청 화면에 이미 있다
+    const reserveToken = result.id && !result.duplicate ? signReserveToken(result.id, parsed.row.contact) : null;
+    return NextResponse.json({ accepted: true, smsStatus: SMS_STATUS, reserveToken }, { status: result.duplicate ? 200 : 201 });
   } catch (e) {
     console.error('[lead] 오류:', e instanceof Error ? e.message : e);
     return NextResponse.json({ accepted: false, error: '접수에 실패했습니다.' }, { status: 500 });

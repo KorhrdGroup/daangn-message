@@ -468,3 +468,48 @@ img { display: block; max-width: 100%; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* 상담 예약 시간 고르기 (2026-12-10 주말 상담 — 오피스 「주말 상담 설정」의 날짜 · 칸) */
+.reserve-box { margin: 0 0 24px; padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--soft); text-align: left; }
+.reserve-title { margin: 0 0 12px !important; color: var(--ink) !important; font-size: 1.0625rem !important; font-weight: 650; }
+.reserve-title span { margin-left: 6px; color: var(--muted); font-size: 0.875rem; font-weight: 500; }
+.slot-wrap { display: grid; gap: 10px; margin-bottom: 14px; }
+.slot-days { display: flex; gap: 6px; }
+.slot-day { flex: 1; min-width: 0; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
+.slot-hours { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.slot-hour { min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: 0.875rem; cursor: pointer; }
+.slot-day.is-selected, .slot-hour.is-selected { border-color: var(--orange); background: var(--tint); color: var(--orange); font-weight: 650; }
+.slot-hour.is-off { background: var(--soft); color: #b0b8c1; text-decoration: line-through; cursor: not-allowed; }
+.reserve-error { margin: 0 0 12px !important; color: #e5484d !important; font-size: 0.9375rem !important; }
+.reserve-done { margin: 0 !important; color: var(--ink) !important; font-size: 1.0625rem !important; text-align: center; }
+.reserve-done b { color: var(--orange); }
+.reserve-box.is-hidden { display: none; }
+
+/* 주말 상담 2단계 — AI 채팅 (2026-12-10). 채팅 화면은 오피스가 그리고 여기서는 전체 화면 틀만 */
+.chat-box { margin: 0 0 24px; padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); text-align: left; }
+.chat-box.is-hidden { display: none; }
+.chat-desc { margin: 0 0 14px !important; color: var(--muted) !important; font-size: 0.9375rem !important; line-height: 1.55; }
+.chat-overlay { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: stretch; justify-content: center; background: rgba(0, 0, 0, 0.45); }
+.chat-sheet { display: flex; flex-direction: column; width: 100%; max-width: 480px; height: 100dvh; background: var(--paper); }
+.chat-head { position: relative; display: flex; align-items: center; justify-content: center; height: 56px; padding: 0 52px; background: var(--paper); }
+.chat-title { font-size: 1.0625rem; font-weight: 700; color: var(--ink); }
+.chat-close { position: absolute; top: 50%; right: 8px; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; transform: translateY(-50%); border: 0; border-radius: 12px; background: transparent; color: var(--muted); cursor: pointer; }
+.chat-frame { flex: 1; width: 100%; border: 0; }
+
+/* 상담 시간 칸 — 「N자리 남음」 두 줄 · 「시간 상관없음」 한 줄 (2026-12-11) */
+.slot-hour { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 0; }
+.slot-left { font-size: 0.6875rem; font-weight: 500; opacity: 0.7; }
+.slot-hour.slot-any { grid-column: 1 / -1; }
+
+/* 상담 방법 세 갈래 (2026-12-11) — 평일 상담 예약 · 즉시 채팅 상담 · 즉시 통화 상담 */
+.method-row { display: grid; gap: 8px; margin-bottom: 12px; }
+.method-chip { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 13px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.method-chip.is-selected { border-color: var(--orange); background: var(--tint); }
+.method-title { font-size: 0.9375rem; font-weight: 650; }
+.method-chip.is-selected .method-title { color: var(--orange); }
+.method-desc { color: var(--muted); font-size: 0.8125rem; }
+.slot-note { margin: 10px 0 0; color: var(--muted); font-size: 0.875rem; }
+
+/* 예약 날짜 5일(2026-12-11) — 한 줄에 다섯 칸 */
+.slot-day { padding: 0 2px; font-size: 0.8125rem; letter-spacing: -0.02em; white-space: nowrap; }
+@media (max-width: 380px) { .slot-day { font-size: 0.75rem; } }
